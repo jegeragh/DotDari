@@ -3,16 +3,16 @@ import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ActionButton, AppScreen, BrandLine, C, Card, Divider, Eyebrow, IconButton, InlineNotice, PageTitle, Pill, SectionHeader, textStyles } from "@/components/dari/ui";
-import { ImportWordsModal, WordEditorModal } from "@/components/dari/word-modals";
+import { ConversationPromptModal, ImportWordsModal, WordEditorModal } from "@/components/dari/word-modals";
 import { shareWordsCsv } from "@/lib/dari/export";
-import { CATEGORIES, type Word, type WordCategory } from "@/lib/dari/types";
+import { CATEGORIES, type ConversationPrompt, type Word, type WordCategory } from "@/lib/dari/types";
 import { useDariStore } from "@/lib/dari/storage";
 
 const filters = ["All", ...CATEGORIES] as const;
 type CategoryFilter = (typeof filters)[number];
 
 export default function WordsScreen() {
-  const { data, addWords, updateWord, removeWord, ready } = useDariStore();
+  const { data, addWords, addConversationPrompt, removeConversationPrompt, updateWord, removeWord, ready } = useDariStore();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CategoryFilter>("All");
   const [editorVisible, setEditorVisible] = useState(false);
@@ -21,6 +21,8 @@ export default function WordsScreen() {
   const [removeTarget, setRemoveTarget] = useState<Word | null>(null);
   const [notice, setNotice] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [conversationVisible, setConversationVisible] = useState(false);
+  const [removeConversationTarget, setRemoveConversationTarget] = useState<ConversationPrompt | null>(null);
 
   const openAdd = () => { setEditing(null); setEditorVisible(true); };
   const openEdit = (word: Word) => { setEditing(word); setEditorVisible(true); };
@@ -52,6 +54,15 @@ export default function WordsScreen() {
       <BrandLine subtitle="your personal word bank" />
       <PageTitle title="Words you know." subtitle="Every lesson begins with your own Franco Dari and the meanings you use." />
       {notice ? <Pressable onPress={() => setNotice("")} style={styles.toast}><Ionicons name="checkmark-circle-outline" size={16} color={C.green} /><Text style={styles.toastText}>{notice}</Text></Pressable> : null}
+      <Card style={styles.conversationCard}>
+        <SectionHeader title="Conversation prompts" trailing={<Text style={styles.groupCount}>{data.conversationPrompts.length}</Text>} />
+        <Text style={[textStyles.muted, { marginBottom: 11 }]}>Add your own Dari questions and four possible replies. Nothing is prefilled; the new game uses only what you write here.</Text>
+        <ActionButton label="Add a Dari question" icon="add" onPress={() => setConversationVisible(true)} />
+        {data.conversationPrompts.map((prompt) => <View key={prompt.id} style={styles.conversationRow}>
+          <View style={{ flex: 1 }}><Text style={styles.dari}>{prompt.questionDari}</Text>{prompt.englishHint ? <Text style={styles.english}>{prompt.englishHint}</Text> : null}<Text style={styles.wordStats}>Fitting reply: {prompt.correctResponse}</Text></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove question" onPress={() => setRemoveConversationTarget(prompt)} style={styles.rowIcon}><Ionicons name="trash-outline" size={17} color={C.muted} /></Pressable>
+        </View>)}
+      </Card>
       {data.words.length === 0 ? (
         <>
           <Card style={styles.emptyCard}>
@@ -92,9 +103,13 @@ export default function WordsScreen() {
         </>
       )}
       <WordEditorModal key={editing?.id ?? "new-word"} visible={editorVisible} initial={editing} onClose={() => { setEditorVisible(false); setEditing(null); }} onSave={saveWord} />
+      <ConversationPromptModal visible={conversationVisible} onClose={() => setConversationVisible(false)} onSave={(draft) => { addConversationPrompt(draft); setConversationVisible(false); setNotice("Your question is ready for practice."); }} />
       <ImportWordsModal visible={importVisible} onClose={() => setImportVisible(false)} onAdd={importWords} />
       <Modal visible={Boolean(removeTarget)} transparent animationType="fade" onRequestClose={() => setRemoveTarget(null)}>
         <View style={styles.removeBackdrop}><View style={styles.removeDialog}><Eyebrow>WORD BANK</Eyebrow><Text style={styles.removeTitle}>Remove this word?</Text><Text style={[textStyles.muted, { marginTop: 5 }]}>{removeTarget?.dari} · {removeTarget?.english}</Text><View style={styles.removeActions}><Pressable onPress={() => setRemoveTarget(null)} style={styles.cancelRemove}><Text style={styles.cancelText}>Keep it</Text></Pressable><Pressable onPress={() => { if (removeTarget) removeWord(removeTarget.id); setRemoveTarget(null); setNotice("Word removed from your bank."); }} style={styles.confirmRemove}><Text style={styles.confirmText}>Remove</Text></Pressable></View></View></View>
+      </Modal>
+      <Modal visible={Boolean(removeConversationTarget)} transparent animationType="fade" onRequestClose={() => setRemoveConversationTarget(null)}>
+        <View style={styles.removeBackdrop}><View style={styles.removeDialog}><Eyebrow>CONVERSATION PROMPT</Eyebrow><Text style={styles.removeTitle}>Remove this question?</Text><Text style={[textStyles.muted, { marginTop: 5 }]}>{removeConversationTarget?.questionDari}</Text><View style={styles.removeActions}><Pressable onPress={() => setRemoveConversationTarget(null)} style={styles.cancelRemove}><Text style={styles.cancelText}>Keep it</Text></Pressable><Pressable onPress={() => { if (removeConversationTarget) removeConversationPrompt(removeConversationTarget.id); setRemoveConversationTarget(null); setNotice("Conversation question removed."); }} style={styles.confirmRemove}><Text style={styles.confirmText}>Remove</Text></Pressable></View></View></View>
       </Modal>
     </AppScreen>
   );
@@ -104,6 +119,8 @@ const styles = StyleSheet.create({
   toast: { flexDirection: "row", gap: 7, alignItems: "center", padding: 11, backgroundColor: C.mint, borderRadius: 12, marginBottom: 12 },
   toastText: { color: C.green, fontSize: 12, fontWeight: "600", flex: 1 },
   emptyCard: { padding: 19, marginTop: 2 },
+  conversationCard: { marginBottom: 15 },
+  conversationRow: { minHeight: 67, borderTopWidth: 1, borderTopColor: C.line, flexDirection: "row", alignItems: "center", paddingTop: 10, marginTop: 10, gap: 7 },
   emptyIcon: { width: 49, height: 49, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: C.mint },
   emptyTitle: { fontFamily: "serif", fontSize: 27, color: C.ink, marginTop: 5 },
   manualLink: { flexDirection: "row", gap: 6, alignItems: "center", alignSelf: "center", paddingVertical: 14 },

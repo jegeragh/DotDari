@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildOddOne, buildRound, GAME_MODES, modeReadiness } from "../lib/dari/games";
-import type { Word } from "../lib/dari/types";
+import { buildOddOne, buildResponseRound, buildRound, GAME_MODES, modeReadiness } from "../lib/dari/games";
+import type { ConversationPrompt, Word } from "../lib/dari/types";
 
 const words: Word[] = [
   { id: "1", dari: "yak", english: "one", category: "Numbers", addedAt: 1, attempts: 0, correct: 0 },
@@ -11,7 +11,7 @@ const words: Word[] = [
 
 describe("vocabulary-derived games", () => {
   it("starts with all ten modes present and no playable words", () => {
-    expect(GAME_MODES).toHaveLength(10);
+    expect(GAME_MODES).toHaveLength(11);
     expect(modeReadiness("flashcards", []).ready).toBe(false);
     expect(buildRound("flashcards", [])).toEqual([]);
   });
@@ -41,5 +41,23 @@ describe("vocabulary-derived games", () => {
     const odd = buildOddOne(words, () => 0.1);
     expect(odd?.words).toHaveLength(4);
     expect(odd?.outsider.category).not.toBe(odd?.category);
+  });
+
+  it("builds four-choice Dari replies only from user-authored conversation prompts", () => {
+    const prompt: ConversationPrompt = {
+      id: "q1", questionDari: "prompt in franco dari", englishHint: "optional hint",
+      responses: ["reply one", "reply two", "reply three", "reply four"],
+      correctResponse: "reply three", addedAt: 1,
+    };
+    expect(modeReadiness("response-choice", [], 0).ready).toBe(false);
+    expect(modeReadiness("response-choice", [], 1).ready).toBe(true);
+    const round = buildResponseRound([prompt], 3, () => 0.2);
+    expect(round).toHaveLength(3);
+    for (const question of round) {
+      expect(question.prompt).toBe(prompt.questionDari);
+      expect(question.choices).toHaveLength(4);
+      expect(question.choices).toContain(prompt.correctResponse);
+      expect(question.choices.sort()).toEqual([...prompt.responses].sort());
+    }
   });
 });

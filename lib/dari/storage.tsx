@@ -10,19 +10,23 @@ import {
   type ReactNode,
 } from "react";
 
-import { INITIAL_APP_DATA, localDateKey, type AppData, type Word, type WordCategory } from "./types";
+import { INITIAL_APP_DATA, localDateKey, type AppData, type ConversationPrompt, type Word, type WordCategory } from "./types";
 
 const STORAGE_KEY = "dot-dari.local.v1";
 
 type WordDraft = { dari: string; english: string; category: WordCategory };
+type ConversationDraft = Omit<ConversationPrompt, "id" | "addedAt">;
 type DariStore = {
   data: AppData;
   ready: boolean;
   storageError: boolean;
   addWords: (drafts: WordDraft[]) => Word[];
+  addConversationPrompt: (draft: ConversationDraft) => ConversationPrompt;
+  removeConversationPrompt: (id: string) => void;
   updateWord: (id: string, draft: WordDraft) => void;
   removeWord: (id: string) => void;
   recordAnswer: (wordId: string, correct: boolean) => void;
+  recordGeneralAnswer: (correct: boolean) => void;
   recordSession: () => void;
   setSpeechEnabled: (enabled: boolean) => void;
   setSpeechLocale: (locale: "prs-AF" | "fa-AF") => void;
@@ -46,6 +50,7 @@ function parseSavedData(raw: string | null): AppData {
       ...INITIAL_APP_DATA,
       ...parsed,
       words: Array.isArray(parsed.words) ? parsed.words : [],
+      conversationPrompts: Array.isArray(parsed.conversationPrompts) ? parsed.conversationPrompts : [],
       speechLocale: parsed.speechLocale === "fa-AF" ? "fa-AF" : "prs-AF",
     };
   } catch {
@@ -109,6 +114,16 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
     }));
   }, [commit]);
 
+  const addConversationPrompt = useCallback((draft: ConversationDraft) => {
+    const prompt: ConversationPrompt = { ...draft, id: newId(), addedAt: Date.now() };
+    commit((current) => ({ ...current, conversationPrompts: [...current.conversationPrompts, prompt] }));
+    return prompt;
+  }, [commit]);
+
+  const removeConversationPrompt = useCallback((id: string) => {
+    commit((current) => ({ ...current, conversationPrompts: current.conversationPrompts.filter((prompt) => prompt.id !== id) }));
+  }, [commit]);
+
   const removeWord = useCallback((id: string) => {
     commit((current) => ({ ...current, words: current.words.filter((word) => word.id !== id) }));
   }, [commit]);
@@ -133,6 +148,20 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
     });
   }, [commit]);
 
+  const recordGeneralAnswer = useCallback((correct: boolean) => {
+    const today = localDateKey();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = localDateKey(yesterday);
+    commit((current) => ({
+      ...current,
+      totalAnswers: current.totalAnswers + 1,
+      totalCorrect: current.totalCorrect + (correct ? 1 : 0),
+      streak: current.lastStudyDate !== today ? (current.lastStudyDate === yesterdayKey ? current.streak + 1 : 1) : current.streak,
+      lastStudyDate: today,
+    }));
+  }, [commit]);
+
   const recordSession = useCallback(() => {
     commit((current) => ({ ...current, sessions: current.sessions + 1 }));
   }, [commit]);
@@ -140,8 +169,8 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
   const setSpeechLocale = useCallback((locale: "prs-AF" | "fa-AF") => commit((current) => ({ ...current, speechLocale: locale })), [commit]);
 
   const value = useMemo<DariStore>(() => ({
-    data, ready, storageError, addWords, updateWord, removeWord, recordAnswer, recordSession, setSpeechEnabled, setSpeechLocale,
-  }), [data, ready, storageError, addWords, updateWord, removeWord, recordAnswer, recordSession, setSpeechEnabled, setSpeechLocale]);
+    data, ready, storageError, addWords, addConversationPrompt, removeConversationPrompt, updateWord, removeWord, recordAnswer, recordGeneralAnswer, recordSession, setSpeechEnabled, setSpeechLocale,
+  }), [data, ready, storageError, addWords, addConversationPrompt, removeConversationPrompt, updateWord, removeWord, recordAnswer, recordGeneralAnswer, recordSession, setSpeechEnabled, setSpeechLocale]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

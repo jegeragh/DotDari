@@ -4,7 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 
 import { ActionButton, C, Eyebrow, IconButton, ModalSurface, Pill, textStyles } from "@/components/dari/ui";
 import { extractWordSheetText, importCategories, parsePastedWords, pickPdf, pickScreenshot, type PickedWordSheet } from "@/lib/dari/import";
-import type { ImportCandidate, Word, WordCategory } from "@/lib/dari/types";
+import type { ConversationPrompt, ImportCandidate, Word, WordCategory } from "@/lib/dari/types";
 
 const fieldStyle = { borderWidth: 1, borderColor: C.line, borderRadius: 14, backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 13, color: C.ink, fontSize: 15 } as const;
 
@@ -34,6 +34,47 @@ export function WordEditorModal({ visible, initial, onClose, onSave }: {
         <View style={styles.categoryGrid}>{importCategories.map((item) => <Pill key={item} label={item} active={item === category} onPress={() => setCategory(item)} />)}</View>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <ActionButton label={initial ? "Save changes" : "Add to my bank"} onPress={save} icon="checkmark" disabled={!dari.trim() || !english.trim()} style={{ marginTop: 25 }} />
+      </ScrollView>
+    </ModalSurface>
+  </Modal>;
+}
+
+export function ConversationPromptModal({ visible, onClose, onSave }: {
+  visible: boolean;
+  onClose: () => void;
+  onSave: (draft: Omit<ConversationPrompt, "id" | "addedAt">) => void;
+}) {
+  const [question, setQuestion] = useState("");
+  const [hint, setHint] = useState("");
+  const [responses, setResponses] = useState(["", "", "", ""]);
+  const [correctIndex, setCorrectIndex] = useState(0);
+  const [error, setError] = useState("");
+  const save = () => {
+    const clean = responses.map((value) => value.trim());
+    if (!question.trim() || clean.some((value) => !value)) { setError("Add the Dari question and all four possible replies."); return; }
+    if (new Set(clean.map((value) => value.toLocaleLowerCase())).size !== 4) { setError("Each reply must be different."); return; }
+    onSave({ questionDari: question.trim(), englishHint: hint.trim(), responses: clean, correctResponse: clean[correctIndex] });
+    setQuestion(""); setHint(""); setResponses(["", "", "", ""]); setCorrectIndex(0); setError("");
+  };
+  return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <ModalSurface>
+      <View style={styles.topbar}><IconButton icon="close" onPress={onClose} accessibilityLabel="Close question form" /><Text style={styles.topbarTitle}>Add a conversation</Text><View style={{ width: 42 }} /></View>
+      <ScrollView contentContainerStyle={{ paddingTop: 25, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
+        <Eyebrow>YOUR OWN DARI · FRANCO DARI</Eyebrow><Text style={styles.title}>A question, a fitting reply.</Text>
+        <Text style={[textStyles.muted, { marginBottom: 17 }]}>Write a question you know in Dari, then four possible Dari replies. Mark the one that makes sense. This content stays on your phone.</Text>
+        <Text style={styles.label}>Question in Dari</Text>
+        <TextInput value={question} onChangeText={setQuestion} placeholder="Write the question in Franco Dari" placeholderTextColor="#9A9C96" style={fieldStyle} autoCapitalize="none" />
+        <Text style={[styles.label, { marginTop: 14 }]}>Optional English hint</Text>
+        <TextInput value={hint} onChangeText={setHint} placeholder="What the question means" placeholderTextColor="#9A9C96" style={fieldStyle} />
+        <Text style={[styles.label, { marginTop: 18 }]}>Four possible replies · tap the fitting one</Text>
+        {responses.map((value, index) => <View key={index} style={{ flexDirection: "row", gap: 8, alignItems: "center", marginTop: 8 }}>
+          <TextInput value={value} onChangeText={(text) => setResponses((current) => current.map((entry, i) => i === index ? text : entry))} placeholder={`Possible reply ${index + 1}`} placeholderTextColor="#9A9C96" style={[fieldStyle, { flex: 1 }]} autoCapitalize="none" />
+          <Pressable accessibilityRole="radio" accessibilityState={{ selected: correctIndex === index }} onPress={() => setCorrectIndex(index)} style={{ minHeight: 42, paddingHorizontal: 10, borderRadius: 12, justifyContent: "center", backgroundColor: correctIndex === index ? C.mint : C.white, borderWidth: 1, borderColor: correctIndex === index ? C.green : C.line }}>
+            <Text style={{ color: correctIndex === index ? C.green : C.muted, fontSize: 10, fontWeight: "700" }}>{correctIndex === index ? "FITS" : "MARK"}</Text>
+          </Pressable>
+        </View>)}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <ActionButton label="Save question" onPress={save} icon="checkmark" disabled={!question.trim() || responses.some((value) => !value.trim())} style={{ marginTop: 22 }} />
       </ScrollView>
     </ModalSurface>
   </Modal>;

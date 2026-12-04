@@ -1,4 +1,4 @@
-import { CATEGORIES, type Direction, type GameDefinition, type GameMode, type Question, type Word } from "./types";
+import { CATEGORIES, type ConversationPrompt, type Direction, type GameDefinition, type GameMode, type Question, type Word } from "./types";
 
 export const GAME_MODES: GameDefinition[] = [
   { id: "flashcards", name: "Flip cards", tagline: "Look, turn, remember", detail: "One word, one quiet pause.", minimumWords: 1, kind: "self-grade" },
@@ -11,6 +11,7 @@ export const GAME_MODES: GameDefinition[] = [
   { id: "scene-cue", name: "Scene cue", tagline: "Choose for the moment", detail: "A small everyday cue, drawn from your themes.", minimumWords: 2, kind: "scene" },
   { id: "memory-grid", name: "Memory grid", tagline: "Turn over a pair", detail: "Hold each word in mind while you match.", minimumWords: 2, kind: "memory" },
   { id: "speed-ladder", name: "Speed ladder", tagline: "A bright 45 seconds", detail: "A fresh, mixed-direction mini round.", minimumWords: 4, kind: "speed" },
+  { id: "response-choice", name: "Say something back", tagline: "Choose a fitting reply", detail: "Read a Dari question and choose a response that makes sense.", minimumWords: 0, kind: "response" },
 ];
 
 export function uniqueWords(words: Word[]) {
@@ -23,8 +24,9 @@ export function uniqueWords(words: Word[]) {
   });
 }
 
-export function modeReadiness(mode: GameMode, words: Word[]) {
+export function modeReadiness(mode: GameMode, words: Word[], conversationCount = 0) {
   const definition = GAME_MODES.find((item) => item.id === mode)!;
+  if (mode === "response-choice") return conversationCount > 0 ? { ready: true, reason: "Ready" } : { ready: false, reason: "Add a Dari question first" };
   const unique = uniqueWords(words);
   if (unique.length < definition.minimumWords) return { ready: false, reason: `Add ${definition.minimumWords - unique.length} more ${definition.minimumWords - unique.length === 1 ? "word" : "words"}` };
   if (mode === "odd-one-out") {
@@ -121,6 +123,23 @@ export function buildRound(mode: GameMode, rawWords: Word[], size = 6, random: (
 }
 
 export type OddOneQuestion = { category: string; words: Word[]; outsider: Word };
+
+export type ResponseChoiceQuestion = { id: string; prompt: string; englishHint: string; choices: string[]; answer: string };
+
+export function buildResponseRound(prompts: ConversationPrompt[], size = 6, random: () => number = Math.random): ResponseChoiceQuestion[] {
+  if (!prompts.length) return [];
+  const shuffled = shuffle(prompts, random);
+  return Array.from({ length: size }, (_, index) => {
+    const prompt = shuffled[index % shuffled.length];
+    return {
+      id: `${prompt.id}-${index}-${Math.floor(random() * 0xffffff).toString(36)}`,
+      prompt: prompt.questionDari,
+      englishHint: prompt.englishHint,
+      choices: shuffle(prompt.responses, random),
+      answer: prompt.correctResponse,
+    };
+  });
+}
 
 export function buildOddOne(words: Word[], random: () => number = Math.random): OddOneQuestion | null {
   const unique = uniqueWords(words);

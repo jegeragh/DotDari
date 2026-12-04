@@ -22,6 +22,15 @@ export type Word = {
   lastReviewedAt?: number;
 };
 
+export type ConversationPrompt = {
+  id: string;
+  questionDari: string;
+  englishHint: string;
+  responses: string[];
+  correctResponse: string;
+  addedAt: number;
+};
+
 export type GameMode =
   | "flashcards"
   | "pair-match"
@@ -32,7 +41,8 @@ export type GameMode =
   | "odd-one-out"
   | "scene-cue"
   | "memory-grid"
-  | "speed-ladder";
+  | "speed-ladder"
+  | "response-choice";
 
 export type GameDefinition = {
   id: GameMode;
@@ -40,7 +50,7 @@ export type GameDefinition = {
   tagline: string;
   detail: string;
   minimumWords: number;
-  kind: "self-grade" | "match" | "choice" | "type" | "listen" | "tiles" | "odd" | "scene" | "memory" | "speed";
+  kind: "self-grade" | "match" | "choice" | "type" | "listen" | "tiles" | "odd" | "scene" | "memory" | "speed" | "response";
 };
 
 export type Direction = "english-to-dari" | "dari-to-english" | "dari-only";
@@ -66,6 +76,7 @@ export type ImportCandidate = {
 
 export type AppData = {
   words: Word[];
+  conversationPrompts: ConversationPrompt[];
   totalAnswers: number;
   totalCorrect: number;
   sessions: number;
@@ -77,6 +88,7 @@ export type AppData = {
 
 export const INITIAL_APP_DATA: AppData = {
   words: [],
+  conversationPrompts: [],
   totalAnswers: 0,
   totalCorrect: 0,
   sessions: 0,

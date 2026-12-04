@@ -19,6 +19,7 @@ const icons: Record<GameMode, keyof typeof Ionicons.glyphMap> = {
   "scene-cue": "chatbubbles-outline",
   "memory-grid": "eye-outline",
   "speed-ladder": "timer-outline",
+  "response-choice": "chatbubble-ellipses-outline",
 };
 
 export default function PracticeScreen() {
@@ -29,12 +30,12 @@ export default function PracticeScreen() {
   return (
     <AppScreen>
       <BrandLine subtitle="play with what you know" />
-      <PageTitle title="Ten ways to remember." subtitle="Every fresh round is made from your own word bank. Choose a way that feels right." />
+      <PageTitle title="Eleven ways to remember." subtitle="Every fresh round comes from the words and conversations you add. Choose a way that feels right." />
       {total === 0 ? <Card style={styles.emptyBanner}><View style={styles.emptyMark}><Ionicons name="sparkles-outline" size={20} color={C.green} /></View><View style={{ flex: 1 }}><Text style={styles.emptyTitle}>First, bring in a few words.</Text><Text style={[textStyles.muted, { marginTop: 3 }]}>Your games open up as your bank grows. We never fill it with words you haven’t chosen.</Text></View></Card> : <View style={styles.bankRibbon}><Ionicons name="book-outline" size={15} color={C.green} /><Text style={styles.bankRibbonText}>{total} words in your bank · questions will change each round</Text></View>}
-      <SectionHeader title="Pick a small game" trailing={<Text style={styles.modeCount}>10 MODES</Text>} />
+      <SectionHeader title="Pick a small game" trailing={<Text style={styles.modeCount}>11 MODES</Text>} />
       <View style={{ gap: 10 }}>
         {GAME_MODES.map((mode, index) => {
-          const readiness = modeReadiness(mode.id, data.words);
+          const readiness = modeReadiness(mode.id, data.words, data.conversationPrompts.length);
           const available = readiness.ready;
           return <Pressable key={mode.id} disabled={!available} onPress={() => setActiveMode(mode.id)} style={({ pressed }) => [styles.modeCard, available && pressed && { opacity: 0.82, transform: [{ scale: 0.992 }] }, !available && styles.modeLocked]}>
             <View style={[styles.modeIcon, available && styles.modeIconActive]}><Ionicons name={icons[mode.id]} size={20} color={available ? C.green : C.muted} /></View>
@@ -44,7 +45,7 @@ export default function PracticeScreen() {
         })}
       </View>
       <View style={styles.directionNote}><View style={styles.directionDots}><View style={styles.dotOne} /><View style={styles.dotTwo} /></View><View style={{ flex: 1 }}><Text style={styles.directionTitle}>The direction shifts.</Text><Text style={styles.directionBody}>Move between English → Dari and Dari → English. Franco Dari letter tiles keep the prompt in Dari.</Text></View></View>
-      {activeMode ? <GameSession key={activeMode} mode={activeMode} words={data.words} onClose={() => setActiveMode(null)} /> : null}
+      {activeMode ? <GameSession key={activeMode} mode={activeMode} words={data.words} conversationPrompts={data.conversationPrompts} onClose={() => setActiveMode(null)} /> : null}
     </AppScreen>
   );
 }

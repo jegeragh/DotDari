@@ -15,9 +15,9 @@ import {
 } from "react-native";
 
 import { ActionButton, C, DotMark, Eyebrow, IconButton, ModalSurface, Pill, textStyles } from "@/components/dari/ui";
-import { buildOddOne, buildRound, GAME_MODES } from "@/lib/dari/games";
+import { buildOddOne, buildResponseRound, buildRound, GAME_MODES } from "@/lib/dari/games";
 import { useDariStore } from "@/lib/dari/storage";
-import type { GameMode, Question, Word } from "@/lib/dari/types";
+import type { ConversationPrompt, GameMode, Question, Word } from "@/lib/dari/types";
 
 function shuffle<T>(items: T[]) {
   const result = [...items];
@@ -46,10 +46,11 @@ function makeMatchCards(words: Word[], count: number, memory = false): MatchCard
   ]));
 }
 
-export function GameSession({ mode, words, onClose }: { mode: GameMode; words: Word[]; onClose: () => void }) {
+export function GameSession({ mode, words, conversationPrompts, onClose }: { mode: GameMode; words: Word[]; conversationPrompts: ConversationPrompt[]; onClose: () => void }) {
   const definition = GAME_MODES.find((item) => item.id === mode)!;
-  const { data, recordAnswer, recordSession } = useDariStore();
-  const [questions] = useState(() => buildRound(mode, words, mode === "speed-ladder" ? 30 : 6));
+  const { data, recordAnswer, recordGeneralAnswer, recordSession } = useDariStore();
+  const [questions] = useState(() => mode === "response-choice" ? [] : buildRound(mode, words, mode === "speed-ladder" ? 30 : 6));
+  const [responseQuestions] = useState(() => buildResponseRound(conversationPrompts, 6));
   const [oddRounds] = useState(() => Array.from({ length: 6 }, () => buildOddOne(words)).filter(Boolean));
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState("");
@@ -70,8 +71,9 @@ export function GameSession({ mode, words, onClose }: { mode: GameMode; words: W
   const matchCards = useMemo(() => mode === "pair-match" ? makeMatchCards(words, 4) : [], [mode, words]);
   const memoryCards = useMemo(() => mode === "memory-grid" ? makeMatchCards(words, 4, true) : [], [mode, words]);
   const question = questions[index] as Question | undefined;
+  const responseQuestion = responseQuestions[index];
   const oddQuestion = oddRounds[index % Math.max(oddRounds.length, 1)];
-  const total = mode === "pair-match" ? matchCards.length / 2 : mode === "memory-grid" ? memoryCards.length / 2 : mode === "speed-ladder" ? 45 : questions.length;
+  const total = mode === "pair-match" ? matchCards.length / 2 : mode === "memory-grid" ? memoryCards.length / 2 : mode === "speed-ladder" ? 45 : mode === "response-choice" ? responseQuestions.length : questions.length;
 
   useEffect(() => { recordSession(); }, [recordSession]);
   useEffect(() => {
@@ -86,7 +88,7 @@ export function GameSession({ mode, words, onClose }: { mode: GameMode; words: W
   function nextQuestion() {
     if (mode === "speed-ladder") {
       setIndex((current) => current + 1);
-    } else if (index + 1 >= questions.length) {
+    } else if (index + 1 >= (mode === "response-choice" ? responseQuestions.length : questions.length)) {
       setFinished(true);
     } else {
       setIndex((current) => current + 1);
@@ -115,6 +117,15 @@ export function GameSession({ mode, words, onClose }: { mode: GameMode; words: W
     if (!question || graded !== null) return;
     setPicked(value);
     grade(normalize(value) === normalize(correctAnswer ?? ""));
+  }
+
+  function pickResponse(value: string) {
+    if (graded !== null || !responseQuestion) return;
+    const correct = value === responseQuestion.answer;
+    setPicked(value);
+    setGraded(correct);
+    recordGeneralAnswer(correct);
+    if (correct) setScore((current) => current + 1);
   }
 
   async function sayDari() {
@@ -195,6 +206,27 @@ export function GameSession({ mode, words, onClose }: { mode: GameMode; words: W
             <Text style={[textStyles.muted, { textAlign: "center", maxWidth: 280, marginTop: 8 }]}>Every look, match and attempt helps your own words settle in.</Text>
             <ActionButton label="Back to ways to play" onPress={onClose} icon="arrow-back" style={{ marginTop: 30, alignSelf: "stretch" }} />
           </View>
+        ) : mode === "response-choice" ? (
+          <ScrollView contentContainerStyle={styles.sessionScroll}>
+            <Eyebrow>DARI QUESTION · CHOOSE A REPLY</Eyebrow>
+            <Text style={styles.gameHeadline}>Say something back.</Text>
+            <View style={styles.promptCard}>
+              <Text style={[styles.promptText, styles.dariPrompt]}>{responseQuestion?.prompt}</Text>
+              {responseQuestion?.englishHint ? <Text style={styles.promptHint}>{responseQuestion.englishHint}</Text> : null}
+            </View>
+            <View style={styles.answerArea}>
+              {responseQuestion?.choices.map((choice, i) => {
+                const isCorrect = choice === responseQuestion.answer;
+                const selected = picked === choice;
+                return <Pressable key={`${responseQuestion.id}-${i}`} disabled={alreadyAnswered} onPress={() => pickResponse(choice)} style={[styles.choiceButton, selected && isCorrect && styles.correctChoice, selected && !isCorrect && styles.incorrectChoice, alreadyAnswered && isCorrect && styles.correctChoice]}>
+                  <Text style={[styles.choiceText, isCorrect && alreadyAnswered && { color: C.green }]}>{choice}</Text>
+                  {alreadyAnswered && isCorrect ? <Ionicons name="checkmark-circle" size={20} color={C.green} /> : <Text style={styles.choiceIndex}>{String.fromCharCode(65 + i)}</Text>}
+                </Pressable>;
+              })}
+              {alreadyAnswered ? <Feedback correct={Boolean(graded)} answer={responseQuestion?.answer ?? ""} /> : null}
+              {alreadyAnswered ? <ActionButton label={index + 1 >= responseQuestions.length ? "See your round" : "Next question"} onPress={nextQuestion} icon="arrow-forward" style={{ marginTop: 5 }} /> : null}
+            </View>
+          </ScrollView>
         ) : mode === "pair-match" ? (
           <ScrollView contentContainerStyle={styles.sessionScroll}>
             <Eyebrow>MAKE THE PAIRS</Eyebrow><Text style={styles.gameHeadline}>Your words, together.</Text><Text style={styles.gameSub}>Tap a Franco Dari word, then its English meaning.</Text>
