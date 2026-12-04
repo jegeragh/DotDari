@@ -10,7 +10,7 @@
 - [x] Add local progress summaries and per-word practice history without account requirements or transmitting the learner’s word bank.
 - [x] Prepare Pixel 9 Android app branding and configuration for a sideloadable APK. The source, validation and canonical checkpoint should be ready for the Dashboard’s “Android APK (Personal Use)” build flow; do not claim an APK exists until the Dashboard build actually completes.
 - [ ] Generate and deliver the installable Pixel 9 APK through the Dashboard’s “Android APK (Personal Use)” build flow. The JavaScript bundle was validated, but this environment has not produced an APK; the build must complete before an APK can be linked.
-- [ ] Sync a separate copy of the project to the user’s “DotDari” GitHub repository, preserving its existing history and the Manus-managed canonical project source.
+- [x] Sync a separate copy of the project to the user’s “DotDari” GitHub repository, preserving its existing history and the Manus-managed canonical project source.
 
 ## Validation
 
