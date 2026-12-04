@@ -15,6 +15,6 @@
 
 ## Validation
 
-- `pnpm test`: 32 passed, 1 skipped.
+- `pnpm test`: 33 passed, 1 skipped.
 - `pnpm check`: passed.
 - Android Expo export with `--no-bytecode`: successful; Metro bundled the Android entry point. Hermes bytecode generation is unavailable in this ARM64 sandbox because the installed Hermes compiler is x86-64.
