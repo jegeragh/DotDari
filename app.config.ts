@@ -123,6 +123,8 @@ const config: ExpoConfig = {
         android: {
           buildArchs: ["armeabi-v7a", "arm64-v8a"],
           minSdkVersion: 24,
+          // PDFBox references this optional JPEG2000 decoder, but Dot Dari only extracts text.
+          extraProguardRules: "-dontwarn com.gemalto.jp2.JP2Decoder",
         },
       },
     ],
