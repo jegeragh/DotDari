@@ -104,6 +104,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-asset",
+    "expo-image",
     "expo-router",
     "expo-sharing",
     ["expo-image-picker", { photosPermission: "Choose a screenshot of your Dari word sheet for private on-device import." }],
