@@ -2,6 +2,9 @@ import {
   getSessionCookieName,
   getSessionCookieOptions,
 } from "./_core/cookies";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import { enrichDariWords, MAX_ENRICHMENT_LINES, MAX_ENRICHMENT_TEXT_LENGTH } from "./dari/enrichment";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 
@@ -20,6 +23,26 @@ export const appRouter = router({
         success: true,
       } as const;
     }),
+  }),
+
+  dari: router({
+    enrichWords: publicProcedure
+      .input(z.object({
+        text: z.string().trim().min(1).max(MAX_ENRICHMENT_TEXT_LENGTH).refine(
+          (text) => text.split(/\r?\n/).filter((line) => line.trim()).length <= MAX_ENRICHMENT_LINES,
+          `Use ${MAX_ENRICHMENT_LINES} lines or fewer at a time.`,
+        ),
+      }))
+      .mutation(async ({ input }) => {
+        try {
+          return { items: await enrichDariWords(input.text) };
+        } catch {
+          throw new TRPCError({
+            code: "BAD_GATEWAY",
+            message: "Dari translation is unavailable right now. Your text has not been saved; please try again.",
+          });
+        }
+      }),
   }),
 
   // TODO: add feature routers here, e.g.

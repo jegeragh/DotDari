@@ -12,9 +12,11 @@
 - [x] Prepare Pixel 9 Android app branding and configuration for a sideloadable APK. The source, validation and canonical checkpoint should be ready for the Dashboard’s “Android APK (Personal Use)” build flow; do not claim an APK exists until the Dashboard build actually completes.
 - [ ] Generate and deliver the installable Pixel 9 APK through the Dashboard’s “Android APK (Personal Use)” build flow. The JavaScript bundle was validated, but this environment has not produced an APK; the build must complete before an APK can be linked.
 - [x] Sync a separate copy of the project to the user’s “DotDari” GitHub repository, preserving its existing history and the Manus-managed canonical project source.
+- [x] Translate and conjugate learner-provided words from the word-bank import flow. Accept a few pasted words in Persian script and return English meanings plus Franco Dari; accept a supplied English or Dari verb form such as “I go” and generate the related six-person present-tense Dari conjugation set with English labels such as “he goes” and “she goes”. Show generated Franco Dari, Persian script, and English in an editable review list; let the learner remove suggestions and save only after explicit confirmation. Keep saved rows, verb-group links, practice progress, and exportable CSV on-device. Before the learner requests AI help, explain that only the submitted pasted/extracted text is sent to the server-side AI service; do not send import content automatically or expose server credentials in the app.
 
 ## Validation
 
-- `pnpm test`: 33 passed, 1 skipped.
-- `pnpm check`: passed.
+- `pnpm test`: 38 passed, 1 skipped, including translation parsing, six-person conjugation structure, request bounds, and extended CSV fields.
+- `pnpm check`: passed. `pnpm lint`: passed with 9 pre-existing warnings in other screens/game-session; no errors.
+- `pnpm build`: passed. Android Expo export with `--no-bytecode`: successful; Metro bundled the Android entry point. Hermes bytecode generation is unavailable in this ARM64 sandbox because the installed Hermes compiler is x86-64.
 - Android Expo export with `--no-bytecode`: successful; Metro bundled the Android entry point. Hermes bytecode generation is unavailable in this ARM64 sandbox because the installed Hermes compiler is x86-64.

@@ -1,34 +1,33 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ActionButton, C, Eyebrow, IconButton, ModalSurface, Pill, textStyles } from "@/components/dari/ui";
 import { extractWordSheetText, importCategories, parsePastedWords, pickPdf, pickScreenshot, type PickedWordSheet } from "@/lib/dari/import";
+import { trpc } from "@/lib/trpc";
 import type { ConversationPrompt, ImportCandidate, Word, WordCategory } from "@/lib/dari/types";
 
 const fieldStyle = { borderWidth: 1, borderColor: C.line, borderRadius: 14, backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 13, color: C.ink, fontSize: 15 } as const;
 
 export function WordEditorModal({ visible, initial, onClose, onSave }: {
-  visible: boolean; initial?: Word | null; onClose: () => void; onSave: (draft: { dari: string; english: string; category: WordCategory }) => void;
+  visible: boolean; initial?: Word | null; onClose: () => void; onSave: (draft: { dari: string; english: string; category: WordCategory; persianScript?: string }) => void;
 }) {
   const [dari, setDari] = useState(initial?.dari ?? "");
+  const [persianScript, setPersianScript] = useState(initial?.persianScript ?? "");
   const [english, setEnglish] = useState(initial?.english ?? "");
   const [category, setCategory] = useState<WordCategory>(initial?.category ?? "Themes");
   const [error, setError] = useState("");
-  useEffect(() => {
-    if (!visible) return;
-    setDari(initial?.dari ?? ""); setEnglish(initial?.english ?? ""); setCategory(initial?.category ?? "Themes"); setError("");
-  }, [visible, initial?.id]);
   const save = () => {
     if (!dari.trim() || !english.trim()) { setError("Add both the Franco Dari word and its English meaning."); return; }
-    onSave({ dari, english, category }); setError(""); setDari(""); setEnglish(""); setCategory("Themes");
+    onSave({ dari, english, category, persianScript: persianScript.trim() || undefined }); setError(""); setDari(""); setPersianScript(""); setEnglish(""); setCategory("Themes");
   };
   return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
     <ModalSurface>
       <View style={styles.topbar}><IconButton icon="close" onPress={onClose} accessibilityLabel="Close word form" /><Text style={styles.topbarTitle}>{initial ? "Edit word" : "Add a word"}</Text><View style={{ width: 42 }} /></View>
       <ScrollView contentContainerStyle={{ paddingTop: 28, paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
-        <Eyebrow>YOUR WORD BANK</Eyebrow><Text style={styles.title}>{initial ? "A word you know." : "One word to begin."}</Text><Text style={[textStyles.muted, { marginBottom: 21 }]}>Write Dari in Franco Dari, then add the meaning you use.</Text>
+        <Eyebrow>YOUR WORD BANK</Eyebrow><Text style={styles.title}>{initial ? "A word you know." : "One word to begin."}</Text><Text style={[textStyles.muted, { marginBottom: 21 }]}>Write the Franco Dari form and English meaning. Persian script is optional.</Text>
         <Text style={styles.label}>Franco Dari</Text><TextInput value={dari} onChangeText={setDari} placeholder="e.g. salam" placeholderTextColor="#9A9C96" autoCapitalize="none" style={fieldStyle} />
+        <Text style={[styles.label, { marginTop: 16 }]}>Persian script · optional</Text><TextInput value={persianScript} onChangeText={setPersianScript} placeholder="e.g. سلام" placeholderTextColor="#9A9C96" style={[fieldStyle, { textAlign: "right" }]} />
         <Text style={[styles.label, { marginTop: 16 }]}>Meaning in English</Text><TextInput value={english} onChangeText={setEnglish} placeholder="e.g. hello" placeholderTextColor="#9A9C96" style={fieldStyle} />
         <Text style={[styles.label, { marginTop: 17 }]}>A shelf for this word</Text>
         <View style={styles.categoryGrid}>{importCategories.map((item) => <Pill key={item} label={item} active={item === category} onPress={() => setCategory(item)} />)}</View>
@@ -81,13 +80,14 @@ export function ConversationPromptModal({ visible, onClose, onSave }: {
 }
 
 export function ImportWordsModal({ visible, onClose, onAdd }: {
-  visible: boolean; onClose: () => void; onAdd: (rows: Array<Pick<ImportCandidate, "dari" | "english" | "category">>) => number;
+  visible: boolean; onClose: () => void; onAdd: (rows: Pick<ImportCandidate, "dari" | "english" | "category" | "persianScript" | "conjugationGroup" | "formLabel">[]) => number;
 }) {
   const [file, setFile] = useState<PickedWordSheet | null>(null);
   const [rawText, setRawText] = useState("");
   const [rows, setRows] = useState<ImportCandidate[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const translateMutation = trpc.dari.enrichWords.useMutation();
   const reset = () => { setFile(null); setRawText(""); setRows([]); setBusy(false); setError(""); };
   const close = () => { reset(); onClose(); };
 
@@ -113,13 +113,25 @@ export function ImportWordsModal({ visible, onClose, onAdd }: {
     setError(next.length ? "Review every suggestion before adding it." : "No clear pairs yet. Try separating each Dari word and English meaning with a dash, comma, or tab.");
   }
 
+  async function translateText() {
+    if (!rawText.trim() || busy) return;
+    setError(""); setBusy(true);
+    try {
+      const result = await translateMutation.mutateAsync({ text: rawText.trim() });
+      setRows(result.items);
+      setError("Review and correct each AI suggestion. Verb forms are grouped, but translation and conjugation can be imperfect.");
+    } catch {
+      setError("Translation is unavailable right now. Your text has not been saved; please try again.");
+    } finally { setBusy(false); }
+  }
+
   function patchRow(id: string, patch: Partial<ImportCandidate>) {
     setRows((current) => current.map((row) => row.id === id ? { ...row, ...patch } : row));
   }
 
   function addRows() {
     const selected = rows.filter((row) => row.included && row.dari.trim() && row.english.trim());
-    onAdd(selected.map(({ dari, english, category }) => ({ dari, english, category })));
+    onAdd(selected.map(({ dari, english, category, persianScript, conjugationGroup, formLabel }) => ({ dari, english, category, persianScript, conjugationGroup, formLabel })));
     reset(); onClose();
   }
 
@@ -128,30 +140,32 @@ export function ImportWordsModal({ visible, onClose, onAdd }: {
     <ModalSurface>
       <View style={styles.topbar}><IconButton icon="close" onPress={close} accessibilityLabel="Close word import" /><Text style={styles.topbarTitle}>Bring in your words</Text><View style={{ width: 42 }} /></View>
       <ScrollView contentContainerStyle={{ paddingTop: 24, paddingBottom: 30 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Eyebrow>PRIVATE ON-DEVICE IMPORT</Eyebrow><Text style={styles.title}>Your sheet, gently sorted.</Text><Text style={[textStyles.muted, { marginBottom: 17 }]}>Choose a PDF or screenshot. Any text is read on this phone, then you can correct each suggestion before it enters your bank.</Text>
+        <Eyebrow>YOUR WORD BANK</Eyebrow><Text style={styles.title}>Your words, gently sorted.</Text><Text style={[textStyles.muted, { marginBottom: 17 }]}>PDF and screenshot text is extracted on this phone. Paste Persian words or an English/Dari verb form to get optional translation help.</Text>
         <View style={styles.pickRow}>
           <Pressable disabled={busy} onPress={() => choose("pdf")} style={styles.pickCard}><Ionicons name="document-text-outline" size={21} color={C.green} /><Text style={styles.pickTitle}>Choose a PDF</Text><Text style={styles.pickSub}>Text-based PDF</Text></Pressable>
           <Pressable disabled={busy} onPress={() => choose("image")} style={styles.pickCard}><Ionicons name="image-outline" size={21} color={C.green} /><Text style={styles.pickTitle}>Choose screenshot</Text><Text style={styles.pickSub}>Photo library · OCR</Text></Pressable>
         </View>
-        {busy ? <View style={styles.loadingRow}><Text style={textStyles.muted}>Reading {file?.name ?? "your word sheet"} on this phone…</Text></View> : null}
+        {busy ? <View style={styles.loadingRow}><Text style={textStyles.muted}>{translateMutation.isPending ? "Translating the text you submitted…" : `Reading ${file?.name ?? "your word sheet"} on this phone…`}</Text></View> : null}
         {file && !busy ? <View style={styles.fileTag}><Ionicons name={file.kind === "pdf" ? "document-text" : "image"} size={15} color={C.green} /><Text style={styles.fileName} numberOfLines={1}>{file.name}</Text><Text style={styles.localTag}>ON PHONE</Text></View> : null}
         {error ? <View style={styles.infoNotice}><Text style={styles.infoText}>{error}</Text></View> : null}
-        {(!rows.length || error.includes("couldn’t") || error.includes("could not") || error.includes("couldn’t")) ? <>
-          <Text style={[styles.label, { marginTop: 19 }]}>Or paste / adjust the extracted text</Text>
-          <TextInput value={rawText} onChangeText={setRawText} multiline placeholder={'salam — hello\nkhub — good'} placeholderTextColor="#9A9C96" style={[fieldStyle, { minHeight: 112, textAlignVertical: "top", marginTop: 8 }]} />
-          <Pressable onPress={analyzeText} style={styles.parseLink}><Ionicons name="scan-outline" size={16} color={C.green} /><Text style={styles.parseLinkText}>Find word pairs</Text></Pressable>
-        </> : null}
+        <Text style={[styles.label, { marginTop: 19 }]}>Paste words or adjust extracted text</Text>
+        <Text style={[textStyles.muted, { fontSize: 11, marginBottom: 7 }]}>One word or short phrase per line works best. Up to 12 lines at a time.</Text>
+        <TextInput value={rawText} onChangeText={setRawText} multiline maxLength={2000} placeholder={'سلام\nرفتن\nI go'} placeholderTextColor="#9A9C96" style={[fieldStyle, { minHeight: 112, textAlignVertical: "top" }]} />
+        <Pressable onPress={analyzeText} disabled={busy || !rawText.trim()} style={[styles.parseLink, (busy || !rawText.trim()) && { opacity: 0.45 }]}><Ionicons name="scan-outline" size={16} color={C.green} /><Text style={styles.parseLinkText}>Find word pairs on this phone</Text></Pressable>
+        <View style={styles.aiNotice}><Text style={styles.aiNoticeText}>When you choose AI translation, only the text in this box is sent to Dot Dari’s AI service. Your word bank and saved results stay on this phone; nothing is saved until you review and add it.</Text></View>
+        <ActionButton label={translateMutation.isPending ? "Translating…" : "Translate / conjugate with AI"} onPress={translateText} icon="language-outline" disabled={!rawText.trim() || busy} style={{ marginTop: 10 }} />
         {rows.length > 0 ? <>
           <View style={styles.reviewHeading}><View><Eyebrow>REVIEW BEFORE SAVING</Eyebrow><Text style={styles.reviewCount}>{included} suggestions</Text></View><Text style={styles.reviewAside}>Tap a shelf to change it</Text></View>
           {rows.map((row) => <View key={row.id} style={[styles.suggestion, !row.included && { opacity: 0.45 }]}>
-            <View style={styles.rowHeader}><Text style={styles.rowIndex}>{String(rows.indexOf(row) + 1).padStart(2, "0")}</Text><Pressable onPress={() => patchRow(row.id, { included: !row.included })} style={[styles.includeToggle, row.included && styles.includeToggleActive]}><Ionicons name={row.included ? "checkmark" : "add"} size={15} color={row.included ? C.white : C.muted} /></Pressable></View>
+            <View style={styles.rowHeader}><View><Text style={styles.rowIndex}>{String(rows.indexOf(row) + 1).padStart(2, "0")}</Text>{row.formLabel ? <Text style={styles.formLabel}>{row.formLabel}</Text> : null}</View><Pressable onPress={() => patchRow(row.id, { included: !row.included })} style={[styles.includeToggle, row.included && styles.includeToggleActive]}><Ionicons name={row.included ? "checkmark" : "add"} size={15} color={row.included ? C.white : C.muted} /></Pressable></View>
+            <TextInput value={row.persianScript ?? ""} onChangeText={(value) => patchRow(row.id, { persianScript: value })} placeholder="Persian script" placeholderTextColor="#9A9C96" style={[fieldStyle, styles.suggestionInput, { textAlign: "right" }]} />
             <TextInput value={row.dari} onChangeText={(value) => patchRow(row.id, { dari: value })} placeholder="Franco Dari" placeholderTextColor="#9A9C96" autoCapitalize="none" style={[fieldStyle, styles.suggestionInput, { fontFamily: "serif" }]} />
             <TextInput value={row.english} onChangeText={(value) => patchRow(row.id, { english: value })} placeholder="English meaning" placeholderTextColor="#9A9C96" style={[fieldStyle, styles.suggestionInput]} />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 3 }}>{importCategories.map((category) => <Pill key={category} label={category} active={row.category === category} onPress={() => patchRow(row.id, { category })} />)}</ScrollView>
           </View>)}
           <ActionButton label={`Add ${included} ${included === 1 ? "word" : "words"} to my bank`} onPress={addRows} icon="add-circle-outline" disabled={included === 0} style={{ marginTop: 13 }} />
         </> : null}
-        <Text style={styles.privacyNote}>No account needed. Imported words are never sent to a service.</Text>
+        <Text style={styles.privacyNote}>Files are read on this phone. AI receives text only when you tap its button; saved vocabulary stays on this phone.</Text>
       </ScrollView>
     </ModalSurface>
   </Modal>;
@@ -176,12 +190,15 @@ const styles = StyleSheet.create({
   infoText: { color: C.ink, fontSize: 12, lineHeight: 17 },
   parseLink: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, paddingVertical: 10 },
   parseLinkText: { color: C.green, fontWeight: "700", fontSize: 12 },
+  aiNotice: { backgroundColor: C.mint, borderRadius: 12, padding: 11, marginTop: 3 },
+  aiNoticeText: { color: C.ink, fontSize: 11, lineHeight: 16 },
   reviewHeading: { marginTop: 20, marginBottom: 8, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   reviewCount: { color: C.ink, fontSize: 19, fontWeight: "700", marginTop: 4 },
   reviewAside: { color: C.muted, fontSize: 10, paddingBottom: 3 },
   suggestion: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: 12, marginBottom: 10, gap: 8 },
   rowHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 25 },
   rowIndex: { fontSize: 10, fontWeight: "700", color: C.muted, letterSpacing: 1 },
+  formLabel: { fontSize: 10, color: C.green, marginTop: 3 },
   includeToggle: { width: 26, height: 26, borderRadius: 13, borderColor: C.line, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   includeToggleActive: { backgroundColor: C.green, borderColor: C.green },
   suggestionInput: { minHeight: 42, paddingVertical: 9, fontSize: 14, borderRadius: 11 },

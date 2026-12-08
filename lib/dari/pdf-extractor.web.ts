@@ -29,7 +29,7 @@ export async function extractPdfText(uri: string): Promise<string> {
   });
   const bytes = decodeBase64(base64);
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  // This parses the selected local file only; extracted text is never sent to a service.
+  // Extraction is local; sending any extracted text to AI is a separate explicit app action.
   const loadingTask = pdfjs.getDocument({
     data: bytes,
     useSystemFonts: true,

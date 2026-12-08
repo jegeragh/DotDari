@@ -14,7 +14,7 @@ import { INITIAL_APP_DATA, localDateKey, type AppData, type ConversationPrompt, 
 
 const STORAGE_KEY = "dot-dari.local.v1";
 
-type WordDraft = { dari: string; english: string; category: WordCategory };
+type WordDraft = { dari: string; english: string; category: WordCategory; persianScript?: string; conjugationGroup?: string; formLabel?: string };
 type ConversationDraft = Omit<ConversationPrompt, "id" | "addedAt">;
 type DariStore = {
   data: AppData;
@@ -101,7 +101,13 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
       const key = wordKey({ dari, english });
       if (currentKeys.has(key)) continue;
       currentKeys.add(key);
-      added.push({ id: newId(), dari, english, category: draft.category, addedAt: Date.now(), attempts: 0, correct: 0 });
+      added.push({
+        id: newId(), dari, english, category: draft.category,
+        ...(draft.persianScript?.trim() ? { persianScript: draft.persianScript.trim() } : {}),
+        ...(draft.conjugationGroup ? { conjugationGroup: draft.conjugationGroup } : {}),
+        ...(draft.formLabel?.trim() ? { formLabel: draft.formLabel.trim() } : {}),
+        addedAt: Date.now(), attempts: 0, correct: 0,
+      });
     }
     if (added.length) commit((current) => ({ ...current, words: [...current.words, ...added] }));
     return added;
@@ -110,7 +116,13 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
   const updateWord = useCallback((id: string, draft: WordDraft) => {
     commit((current) => ({
       ...current,
-      words: current.words.map((word) => word.id === id ? { ...word, ...draft, dari: draft.dari.trim(), english: draft.english.trim() } : word),
+      words: current.words.map((word) => word.id === id ? {
+        ...word,
+        ...draft,
+        dari: draft.dari.trim(),
+        english: draft.english.trim(),
+        persianScript: draft.persianScript?.trim() || undefined,
+      } : word),
     }));
   }, [commit]);
 

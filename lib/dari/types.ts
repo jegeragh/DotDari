@@ -15,6 +15,9 @@ export type Word = {
   id: string;
   dari: string;
   english: string;
+  persianScript?: string;
+  conjugationGroup?: string;
+  formLabel?: string;
   category: WordCategory;
   addedAt: number;
   attempts: number;
@@ -70,6 +73,9 @@ export type ImportCandidate = {
   id: string;
   dari: string;
   english: string;
+  persianScript?: string;
+  conjugationGroup?: string;
+  formLabel?: string;
   category: WordCategory;
   included: boolean;
 };

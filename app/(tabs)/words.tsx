@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
-import { ActionButton, AppScreen, BrandLine, C, Card, Divider, Eyebrow, IconButton, InlineNotice, PageTitle, Pill, SectionHeader, textStyles } from "@/components/dari/ui";
+import { ActionButton, AppScreen, BrandLine, C, Card, Divider, Eyebrow, InlineNotice, PageTitle, Pill, SectionHeader, textStyles } from "@/components/dari/ui";
 import { ConversationPromptModal, ImportWordsModal, WordEditorModal } from "@/components/dari/word-modals";
 import { shareWordsCsv } from "@/lib/dari/export";
 import { CATEGORIES, type ConversationPrompt, type Word, type WordCategory } from "@/lib/dari/types";
@@ -12,7 +12,7 @@ const filters = ["All", ...CATEGORIES] as const;
 type CategoryFilter = (typeof filters)[number];
 
 export default function WordsScreen() {
-  const { data, addWords, addConversationPrompt, removeConversationPrompt, updateWord, removeWord, ready } = useDariStore();
+  const { data, addWords, addConversationPrompt, removeConversationPrompt, updateWord, removeWord } = useDariStore();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<CategoryFilter>("All");
   const [editorVisible, setEditorVisible] = useState(false);
@@ -26,12 +26,12 @@ export default function WordsScreen() {
 
   const openAdd = () => { setEditing(null); setEditorVisible(true); };
   const openEdit = (word: Word) => { setEditing(word); setEditorVisible(true); };
-  const saveWord = (draft: { dari: string; english: string; category: WordCategory }) => {
+  const saveWord = (draft: { dari: string; english: string; category: WordCategory; persianScript?: string }) => {
     if (editing) { updateWord(editing.id, draft); setNotice("Your word has been updated."); }
     else { const added = addWords([draft]); setNotice(added.length ? "Your first word is in the bank." : "That pair is already in your bank."); }
     setEditorVisible(false); setEditing(null);
   };
-  const importWords = (drafts: Array<{ dari: string; english: string; category: WordCategory }>) => {
+  const importWords = (drafts: { dari: string; english: string; category: WordCategory; persianScript?: string; conjugationGroup?: string; formLabel?: string }[]) => {
     const added = addWords(drafts);
     setNotice(added.length ? `${added.length} ${added.length === 1 ? "word added" : "words added"} to your bank.` : "Those pairs are already in your bank.");
     return added.length;
@@ -44,7 +44,7 @@ export default function WordsScreen() {
   }
 
   const filtered = data.words.filter((word) => {
-    const matchesText = !query.trim() || `${word.dari} ${word.english} ${word.category}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+    const matchesText = !query.trim() || `${word.dari} ${word.persianScript ?? ""} ${word.english} ${word.category} ${word.formLabel ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
     return matchesText && (filter === "All" || word.category === filter);
   });
   const groups = filter === "All" ? CATEGORIES.map((category) => ({ category, words: filtered.filter((word) => word.category === category) })).filter((group) => group.words.length) : [{ category: filter, words: filtered }];
@@ -69,8 +69,8 @@ export default function WordsScreen() {
             <View style={styles.emptyIcon}><Ionicons name="book-outline" size={23} color={C.green} /></View>
             <Eyebrow style={{ marginTop: 17 }}>A FRESH PAGE</Eyebrow>
             <Text style={styles.emptyTitle}>Your bank is open.</Text>
-            <Text style={[textStyles.muted, { marginTop: 7 }]}>It starts empty on purpose. Bring in your word sheet when you install, or add a Dari word you already know.</Text>
-            <ActionButton label="Import a PDF or screenshot" icon="cloud-upload-outline" onPress={() => setImportVisible(true)} style={{ marginTop: 19 }} />
+            <Text style={[textStyles.muted, { marginTop: 7 }]}>It starts empty on purpose. Import a sheet, paste Persian words for translation, or add a Dari word you already know.</Text>
+            <ActionButton label="Import a sheet or paste words" icon="cloud-upload-outline" onPress={() => setImportVisible(true)} style={{ marginTop: 19 }} />
             <Pressable onPress={openAdd} style={styles.manualLink}><Ionicons name="create-outline" size={17} color={C.green} /><Text style={styles.manualLinkText}>Add one word by hand</Text></Pressable>
           </Card>
           <InlineNotice><Text style={textStyles.muted}>Selected files are read on this phone. You review every suggestion before it is added.</Text></InlineNotice>
@@ -90,7 +90,10 @@ export default function WordsScreen() {
                 {index > 0 ? <Divider /> : null}
                 <View style={styles.wordRow}>
                   <Pressable onPress={() => openEdit(word)} style={{ flex: 1 }}>
-                    <Text style={styles.dari}>{word.dari}</Text><Text style={styles.english}>{word.english}</Text>
+                    <Text style={styles.dari}>{word.dari}</Text>
+                    {word.persianScript ? <Text style={styles.persian}>{word.persianScript}</Text> : null}
+                    <Text style={styles.english}>{word.english}</Text>
+                    {word.formLabel ? <Text style={styles.formLabel}>{word.formLabel} · present tense</Text> : null}
                     {word.attempts > 0 ? <Text style={styles.wordStats}>{word.correct} / {word.attempts} recalled</Text> : null}
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${word.dari}`} onPress={() => openEdit(word)} style={styles.rowIcon}><Ionicons name="create-outline" size={17} color={C.muted} /></Pressable>
@@ -102,7 +105,7 @@ export default function WordsScreen() {
           <InlineNotice><Text style={textStyles.muted}>Your vocabulary stays on this phone. Use Export CSV for a portable copy whenever you like.</Text></InlineNotice>
         </>
       )}
-      <WordEditorModal key={editing?.id ?? "new-word"} visible={editorVisible} initial={editing} onClose={() => { setEditorVisible(false); setEditing(null); }} onSave={saveWord} />
+      {editorVisible ? <WordEditorModal key={editing?.id ?? "new-word"} visible={editorVisible} initial={editing} onClose={() => { setEditorVisible(false); setEditing(null); }} onSave={saveWord} /> : null}
       <ConversationPromptModal visible={conversationVisible} onClose={() => setConversationVisible(false)} onSave={(draft) => { addConversationPrompt(draft); setConversationVisible(false); setNotice("Your question is ready for practice."); }} />
       <ImportWordsModal visible={importVisible} onClose={() => setImportVisible(false)} onAdd={importWords} />
       <Modal visible={Boolean(removeTarget)} transparent animationType="fade" onRequestClose={() => setRemoveTarget(null)}>
@@ -144,7 +147,9 @@ const styles = StyleSheet.create({
   wordGroup: { paddingVertical: 0, paddingHorizontal: 0, overflow: "hidden" },
   wordRow: { minHeight: 78, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 7 },
   dari: { color: C.ink, fontFamily: "serif", fontSize: 19, marginBottom: 1 },
+  persian: { color: C.green, fontSize: 17, textAlign: "right", marginBottom: 2 },
   english: { color: C.muted, fontSize: 13 },
+  formLabel: { color: C.green, fontSize: 10, marginTop: 3 },
   wordStats: { color: C.green, fontSize: 10, marginTop: 4 },
   rowIcon: { width: 34, height: 37, alignItems: "center", justifyContent: "center" },
   noResults: { marginTop: 20 },

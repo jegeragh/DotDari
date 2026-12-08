@@ -5,7 +5,7 @@ function csvCell(value: string) {
 }
 
 export function makeWordsCsv(words: Word[]) {
-  const header = ["Franco Dari", "English meaning", "Category", "Added", "Practice attempts", "Correct answers"];
-  const lines = [header, ...words.map((word) => [word.dari, word.english, word.category, new Date(word.addedAt).toISOString(), String(word.attempts), String(word.correct)])];
+  const header = ["Franco Dari", "English meaning", "Category", "Added", "Practice attempts", "Correct answers", "Persian script", "Conjugation group", "Form label"];
+  const lines = [header, ...words.map((word) => [word.dari, word.english, word.category, new Date(word.addedAt).toISOString(), String(word.attempts), String(word.correct), word.persianScript ?? "", word.conjugationGroup ?? "", word.formLabel ?? ""])];
   return `\uFEFF${lines.map((row) => row.map((cell) => csvCell(String(cell))).join(",")).join("\r\n")}`;
 }
