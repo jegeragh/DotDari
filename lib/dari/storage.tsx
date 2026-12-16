@@ -14,7 +14,7 @@ import { INITIAL_APP_DATA, localDateKey, type AppData, type ConversationPrompt, 
 
 const STORAGE_KEY = "dot-dari.local.v1";
 
-type WordDraft = { dari: string; english: string; category: WordCategory; persianScript?: string; conjugationGroup?: string; formLabel?: string };
+type WordDraft = { dari: string; english: string; category: WordCategory; persianScript?: string; conjugationGroup?: string; formLabel?: string; notes?: string };
 type ConversationDraft = Omit<ConversationPrompt, "id" | "addedAt">;
 type DariStore = {
   data: AppData;
@@ -106,6 +106,7 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
         ...(draft.persianScript?.trim() ? { persianScript: draft.persianScript.trim() } : {}),
         ...(draft.conjugationGroup ? { conjugationGroup: draft.conjugationGroup } : {}),
         ...(draft.formLabel?.trim() ? { formLabel: draft.formLabel.trim() } : {}),
+        ...(draft.notes?.trim() ? { notes: draft.notes.trim() } : {}),
         addedAt: Date.now(), attempts: 0, correct: 0,
       });
     }
@@ -122,6 +123,7 @@ export function DariStoreProvider({ children }: { children: ReactNode }) {
         dari: draft.dari.trim(),
         english: draft.english.trim(),
         persianScript: draft.persianScript?.trim() || undefined,
+        notes: draft.notes?.trim() || undefined,
       } : word),
     }));
   }, [commit]);

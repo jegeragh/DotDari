@@ -5,6 +5,7 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { enrichDariWords, MAX_ENRICHMENT_LINES, MAX_ENRICHMENT_TEXT_LENGTH } from "./dari/enrichment";
+import { checkDariEnglishPairs, MAX_PAIR_CHECK_BATCH } from "./dari/verification";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
 
@@ -40,6 +41,27 @@ export const appRouter = router({
           throw new TRPCError({
             code: "BAD_GATEWAY",
             message: "Dari translation is unavailable right now. Your text has not been saved; please try again.",
+          });
+        }
+      }),
+    checkPairs: publicProcedure
+      .input(z.object({
+        pairs: z.array(z.object({
+          id: z.string().min(1).max(80),
+          dari: z.string().trim().min(1).max(160),
+          english: z.string().trim().min(1).max(240),
+        })).min(1).max(MAX_PAIR_CHECK_BATCH).refine(
+          (pairs) => new Set(pairs.map((pair) => pair.id)).size === pairs.length,
+          "Vocabulary pair IDs must be unique.",
+        ),
+      }))
+      .mutation(async ({ input }) => {
+        try {
+          return { results: await checkDariEnglishPairs(input.pairs) };
+        } catch {
+          throw new TRPCError({
+            code: "BAD_GATEWAY",
+            message: "The translation check is unavailable right now. Your vocabulary was not saved; please try again.",
           });
         }
       }),

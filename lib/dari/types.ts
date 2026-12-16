@@ -18,6 +18,7 @@ export type Word = {
   persianScript?: string;
   conjugationGroup?: string;
   formLabel?: string;
+  notes?: string;
   category: WordCategory;
   addedAt: number;
   attempts: number;
@@ -76,6 +77,7 @@ export type ImportCandidate = {
   persianScript?: string;
   conjugationGroup?: string;
   formLabel?: string;
+  notes?: string;
   category: WordCategory;
   included: boolean;
 };

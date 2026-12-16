@@ -26,12 +26,12 @@ export default function WordsScreen() {
 
   const openAdd = () => { setEditing(null); setEditorVisible(true); };
   const openEdit = (word: Word) => { setEditing(word); setEditorVisible(true); };
-  const saveWord = (draft: { dari: string; english: string; category: WordCategory; persianScript?: string }) => {
+  const saveWord = (draft: { dari: string; english: string; category: WordCategory; persianScript?: string; notes?: string }) => {
     if (editing) { updateWord(editing.id, draft); setNotice("Your word has been updated."); }
     else { const added = addWords([draft]); setNotice(added.length ? "Your first word is in the bank." : "That pair is already in your bank."); }
     setEditorVisible(false); setEditing(null);
   };
-  const importWords = (drafts: { dari: string; english: string; category: WordCategory; persianScript?: string; conjugationGroup?: string; formLabel?: string }[]) => {
+  const importWords = (drafts: { dari: string; english: string; category: WordCategory; persianScript?: string; conjugationGroup?: string; formLabel?: string; notes?: string }[]) => {
     const added = addWords(drafts);
     setNotice(added.length ? `${added.length} ${added.length === 1 ? "word added" : "words added"} to your bank.` : "Those pairs are already in your bank.");
     return added.length;
@@ -44,7 +44,7 @@ export default function WordsScreen() {
   }
 
   const filtered = data.words.filter((word) => {
-    const matchesText = !query.trim() || `${word.dari} ${word.persianScript ?? ""} ${word.english} ${word.category} ${word.formLabel ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+    const matchesText = !query.trim() || `${word.dari} ${word.persianScript ?? ""} ${word.english} ${word.category} ${word.formLabel ?? ""} ${word.notes ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
     return matchesText && (filter === "All" || word.category === filter);
   });
   const groups = filter === "All" ? CATEGORIES.map((category) => ({ category, words: filtered.filter((word) => word.category === category) })).filter((group) => group.words.length) : [{ category: filter, words: filtered }];
@@ -94,6 +94,7 @@ export default function WordsScreen() {
                     {word.persianScript ? <Text style={styles.persian}>{word.persianScript}</Text> : null}
                     <Text style={styles.english}>{word.english}</Text>
                     {word.formLabel ? <Text style={styles.formLabel}>{word.formLabel} · present tense</Text> : null}
+                    {word.notes ? <Text style={styles.wordNotes} numberOfLines={2}>{word.notes}</Text> : null}
                     {word.attempts > 0 ? <Text style={styles.wordStats}>{word.correct} / {word.attempts} recalled</Text> : null}
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${word.dari}`} onPress={() => openEdit(word)} style={styles.rowIcon}><Ionicons name="create-outline" size={17} color={C.muted} /></Pressable>
@@ -151,6 +152,7 @@ const styles = StyleSheet.create({
   english: { color: C.muted, fontSize: 13 },
   formLabel: { color: C.green, fontSize: 10, marginTop: 3 },
   wordStats: { color: C.green, fontSize: 10, marginTop: 4 },
+  wordNotes: { color: C.muted, fontSize: 11, lineHeight: 15, marginTop: 4 },
   rowIcon: { width: 34, height: 37, alignItems: "center", justifyContent: "center" },
   noResults: { marginTop: 20 },
   noResultsTitle: { color: C.ink, fontFamily: "serif", fontSize: 21, marginBottom: 4 },
